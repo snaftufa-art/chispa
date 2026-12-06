@@ -23,3 +23,4 @@ const gateOk = | Obras: unit gate per building (Metro after unit 20, Barrio Alto
 const shownBadges = | Charla badge hidden in the phone app
 const Rec = { | Record and listen (Grabarme) when speech recognition doesn't work, e.g. Vanadium; recording only in memory for one exercise
 async clipUrl(c, o) | clean clip playback: each line cut exactly into its own WAV (tools/patch_audio.py), no neighbour snippets
+const APP_BUILD = | Version line, Buscar actualización button and sound-mode line in Progreso (tools/patch_ver.py)

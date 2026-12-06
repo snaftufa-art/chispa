@@ -2875,7 +2875,7 @@ function similarity(said, target) {
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
 const CLIPTEXT = {}; for (const k in AUDIO.c) { const t = k.slice(2); if (!CLIPTEXT[t]) CLIPTEXT[t] = k; }
 const Voice = {
-  web: null, webB: null, webEsES: false, tts: null, el: null, unlocked: false, blobs: {}, bufs: {}, tok: 0, cur: -1, iv: 0, node: null, cuts: {}, cutOrder: [], dec: null,
+  web: null, webB: null, webEsES: false, tts: null, el: null, unlocked: false, blobs: {}, bufs: {}, tok: 0, cur: -1, iv: 0, node: null, cuts: {}, cutOrder: [], dec: null, mode: '',
   init() {
     const pickV = () => {
       try {
@@ -2951,7 +2951,8 @@ const Voice = {
     const [fi, start, dur] = c, el = this.el, o = await this.blob(fi); if (my !== this.tok) return;
     // exact cut of this one line (no neighbours), see clipUrl
     const cu = await this.clipUrl(c, o).catch(() => null); if (my !== this.tok) return;
-    if (cu) { try { await this.playCut(cu, slow, my, dur); return; } catch (e) { if (my !== this.tok) return; } }
+    if (cu) { try { await this.playCut(cu, slow, my, dur); this.mode = 'cut'; return; } catch (e) { if (my !== this.tok) return; } }
+    this.mode = 'seek';
     const rate = slow ? 0.72 : 1, from = Math.max(0, start - 0.05), to = start + dur + 0.06;
     try {
       if (this.cur !== fi) { el.src = o.url; this.cur = fi; await new Promise((res, rej) => { const t = setTimeout(rej, 8000); el.onloadedmetadata = () => { clearTimeout(t); res(); }; el.onerror = () => { clearTimeout(t); rej(); }; }); }
@@ -5189,11 +5190,26 @@ function renderTop() {
     <div class="ring ${pct >= 1 ? 'full' : ''}" title="Daily goal: ${ST.dayXp} / ${ST.goal} XP"><svg viewBox="0 0 38 38"><circle cx="19" cy="19" r="15" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle cx="19" cy="19" r="15" fill="none" stroke="var(--sol)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg><span>${Math.round(pct * 100)}%</span></div>`;
 }
 const IS_APP = typeof STANDALONE !== 'undefined' && STANDALONE;
+const APP_BUILD = '2026-12-06';
+async function checkUpdate(btn) {
+  const say = t => { if (btn && btn.isConnected) btn.textContent = t; };
+  try {
+    const reg = await navigator.serviceWorker.getRegistration(); if (!reg) { say('Sin conexión al servicio'); return; }
+    say('Buscando…'); await reg.update();
+    const w = reg.installing || reg.waiting;
+    if (!w) { say('Ya tienes la última versión'); return; }
+    say('Descargando…');
+    await new Promise(res => { if (w.state === 'activated') return res(); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') res(); }); setTimeout(res, 120000); });
+    location.reload();
+  } catch (e) { say('No se pudo comprobar (¿sin internet?)'); }
+}
 function renderSync() {
   const e = $('#sync'); if (!e) return;
   e.className = 'sync ' + (Store.mode === 'cloud' || IS_APP ? 'cloud' : '');
   e.innerHTML = `<i></i>${Store.mode === 'cloud' ? 'Progress is saved to your Claude account.' : IS_APP ? 'Progress is saved on this phone.' : 'Progress is saved on this device only for now.'}`;
   const o = $('#offline'); if (o && IS_APP) offlineStatus().then(t => { if (o.isConnected) o.innerHTML = t; });
+  const vr = $('#ver'); if (vr) vr.textContent = `Versión ${APP_BUILD} · Sonido: ${Voice.mode === 'seek' ? 'modo antiguo' : Voice.mode === 'cut' ? 'cortes exactos' : 'aún sin probar'}`;
+  const ub = $('#updbtn'); if (ub && !ub.onclick) ub.onclick = () => checkUpdate(ub);
 }
 
 /* ================= backups: move progress between versions and phones ================= */
@@ -5388,7 +5404,7 @@ VIEWS.progreso = () => {
     <button class="toggle" role="switch" data-tog="auto" aria-checked="${ST.auto}"><span>Play Spanish audio automatically</span><span class="sw"></span></button>
     <button class="toggle" role="switch" data-tog="wv" aria-checked="${ST.wv}"><span>Wilma talks</span><span class="sw"></span></button>
     <button class="btn ghost wide" id="soundtest" style="margin-top:10px">${icon('speaker')} Probar sonido</button><p class="sync" style="margin-top:8px">No sound? Check the phone’s volume and silent switch, then tap again.</p>
-    <div class="sync" id="sync"></div>${IS_APP ? '<div class="sync cloud" id="offline"></div>' : ''}</div>
+    <div class="sync" id="sync"></div>${IS_APP ? '<div class="sync cloud" id="offline"></div>' : ''}${IS_APP ? '<div class="sync" id="ver"></div><button class="btn ghost" id="updbtn" style="margin-top:6px">Buscar actualización</button>' : ''}</div>
   <div class="card"><h3>${icon('shield')} Copia de seguridad</h3><p>${IS_APP ? 'Your progress lives on this phone. Make a backup now and then so you never lose it.' : 'Move your progress to the Chispa phone app, or keep a copy.'} Last backup: ${ST.backup ? new Date(ST.backup).toLocaleDateString() : 'never'}.</p>
     <div class="row"><button class="btn grow" id="bkexp">Export</button><button class="btn ghost grow" id="bkimp">Import</button></div></div>`;
 };
